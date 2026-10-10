@@ -341,6 +341,57 @@ def get_graph_from_operations_sat(operations, n, G=None):
     return G
 
 
+def get_operations_cp(n_steps, n_nodes, LC, CZ, F, c, solver):
+    operations = []
+    for step in range(n_steps):
+        for node in range(n_nodes):
+            if solver.BooleanValue(LC[step][node]):
+                operations.append(f"LC_{step}_{node}")
+                break
+
+        for i in range(n_nodes):
+            for j in range(i + 1, n_nodes):
+                if (step, i, j) in CZ and solver.BooleanValue(CZ[step, i, j]):
+                    operations.append(f"CZ_{step}_{i}_{j}")
+                    break
+
+        for i in range(n_nodes):
+            for j in range(n_nodes):
+                if (step, i, j) in F and solver.BooleanValue(F[step, i, j]):
+                    operations.append(f"F_{step}_{i}_{j}")
+                    break
+
+    for node in range(n_nodes):
+        if not solver.BooleanValue(c[node]):
+            operations.append(f"delete_{node}")
+
+    return operations
+
+
+def get_graph_from_operations_cp(operations, n_nodes, G=None):
+    if G is None:
+        G = gen_bell_tree(n_nodes)
+
+    for operation in operations:
+        parts = operation.split("_")
+        operation_type = parts[0]
+
+        if operation_type == "delete":
+            G.remove_node(int(parts[1]))
+            continue
+
+        node1 = int(parts[2])
+        node2 = int(parts[3]) if len(parts) > 3 else None
+
+        if operation_type == "CZ":
+            G = cz_gate_toggle(G, node1, node2)
+        elif operation_type == "F":
+            G = f_gate(G, node1, node2)
+        elif operation_type == "LC":
+            G = local_complement(G, node1)
+    return G
+
+
 def get_node_deletion_operations(model):
     operations = []
     for v in model.variables():
