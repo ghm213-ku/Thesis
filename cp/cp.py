@@ -2,6 +2,20 @@ from ortools.sat.python import cp_model
 from collections import defaultdict
 import time
 
+import sys
+from pathlib import Path
+from cp_test import solution, find_cp_solution, print_active_operations
+import networkx as nx
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+sys.path.append(str(Path(__file__).resolve().parent.parent / "mir_graphs"))
+sys.path.append(str(Path(__file__).resolve().parent.parent / "utilities"))
+
+import mir_graphs
+import graph_utilities
+
 
 def build_quantum_cpsat(
     N_steps: int,
@@ -472,6 +486,82 @@ def build_quantum_cpsat(
                     # Rule D: Prevent immediate self-inverse LCs globally (even in Tail Phase)
                     model.Add(LC[n][k] == 0).OnlyEnforceIf(LC[n - 1][k])
 
+    # --- Component Merging Symmetry Breaker (Directed Union-Find) ---
+
+    for n in range(1, N_steps):
+        for i in range(M_nodes):
+            for j in range(i + 1, M_nodes):
+
+                gate_vars = []
+                if (n - 1, i, j) in CZ:
+                    gate_vars.append(CZ[n - 1, i, j])
+                if (n - 1, i, j) in F:
+                    gate_vars.append(F[n - 1, i, j])
+
+                if gate_vars:
+                    gate_fired = model.NewBoolVar(f"2q_fired_{n-1}_{i}_{j}")
+                    model.AddBoolOr(gate_vars).OnlyEnforceIf(gate_fired)
+                    model.AddBoolAnd([v.Not() for v in gate_vars]).OnlyEnforceIf(
+                        gate_fired.Not()
+                    )
+
+                    for x in range(M_nodes):
+                        # FIX: Using tuple indexing L[n, x, i] instead of nested lists
+                        # (If your dict is keyed as L[n, i, x], swap the indices here)
+                        model.Add(L[n, x, i] == L[n - 1, x, i]).OnlyEnforceIf(
+                            gate_fired
+                        )
+                        model.Add(L[n, x, j] == L[n - 1, x, i]).OnlyEnforceIf(
+                            gate_fired
+                        )
+    # --- Disjoint 2-Qubit Gate Symmetry Breaker ---
+    # Enforces lexicographical sorting (i < x) for ANY disjoint 2Q gates
+
+    # --- 2-Qubit Gate Symmetry Breaker (Disjoint & Shared-Control) ---
+
+    for n in range(N_steps - 1):
+        for i in range(M_nodes):
+            for j in range(i + 1, M_nodes):
+
+                vars_n = []
+                if (n, i, j) in CZ:
+                    vars_n.append(CZ[n, i, j])
+                if (n, i, j) in F:
+                    vars_n.append(F[n, i, j])
+                if not vars_n:
+                    continue
+
+                gate_n_fired = model.NewBoolVar(f"2q_fired_{n}_{i}_{j}")
+                model.AddBoolOr(vars_n).OnlyEnforceIf(gate_n_fired)
+                model.AddBoolAnd([v.Not() for v in vars_n]).OnlyEnforceIf(
+                    gate_n_fired.Not()
+                )
+
+                for x in range(M_nodes):
+                    for y in range(x + 1, M_nodes):
+
+                        # 1. Do these two gates commute?
+                        is_disjoint = x not in (i, j) and y not in (i, j)
+                        shares_same_control = (
+                            x == i
+                        )  # They share exactly the first node
+
+                        if is_disjoint or shares_same_control:
+
+                            # 2. Since they commute, we enforce a strict canonical order: (i, j) < (x, y)
+                            # If the solver attempts the reverse order, or tries to do the exact same gate twice, we block it.
+                            is_wrong_order = (x < i) or (x == i and y <= j)
+
+                            if is_wrong_order:
+                                vars_next = []
+                                if (n + 1, x, y) in CZ:
+                                    vars_next.append(CZ[n + 1, x, y])
+                                if (n + 1, x, y) in F:
+                                    vars_next.append(F[n + 1, x, y])
+
+                                for v_next in vars_next:
+                                    model.Add(v_next == 0).OnlyEnforceIf(gate_n_fired)
+
     # --- 5. Objective Function ---
     cost_terms = []
     for n in range(N_steps):
@@ -491,69 +581,61 @@ def build_quantum_cpsat(
 
 # --- Execution and Output ---
 if __name__ == "__main__":
-    # Example Setup
-    target_edges = {(0, 1), (1, 2)}  # 3-node path
-    initial_edges = {(0, 1), (2, 3), (4, 5)}  # 3 Bell pairs (6 physical nodes)
+    n_nodes = 10
+    initial_graph = graph_utilities.gen_bell_tree(n_nodes)
+    initial_edges = set(initial_graph.edges())
 
-    N_steps = 5
-    M_nodes = 6
-    K_nodes = 3
+    target_edges = [
+        (0, 1),
+        (0, 2),
+        (1, 3),
+        (1, 4),
+        (2, 5),
+        (2, 6),
+        (3, 7),
+        (4, 8),
+        (5, 9),
+    ]
+    graph = nx.Graph()
+    graph.add_nodes_from(range(n_nodes))
+    graph.add_edges_from(target_edges)
 
+    solution = find_cp_solution(
+        M_nodes=n_nodes,
+        K_nodes=10,
+        initial_edges=initial_edges,
+        target_edges=set(target_edges),
+        max_time=36000,  # Set a maximum time limit for the solver
+    )
+
+    solver = solution.solver
+    model = solution.model
+    LC = solution.LC
+    CZ = solution.CZ
+    F = solution.F
+    c = solution.c
+    n_steps = solution.n_steps
+    status = solution.status
+
+    assert status in (cp_model.OPTIMAL, cp_model.FEASIBLE), (
+        "The CP-SAT model did not find a solution: " f"{solver.StatusName(status)}"
+    )
+
+    print_active_operations(solution, n_nodes)
+    operations = graph_utilities.get_operations_cp(
+        n_steps, n_nodes, LC, CZ, F, c, solver
+    )
+    graph_from_operations = graph_utilities.get_graph_from_operations_cp(
+        operations,
+        n_nodes,
+        G=initial_graph.copy(),
+    )
+
+    is_isomorphic = nx.is_isomorphic(graph, graph_from_operations)
     print(
-        f"Building CP-SAT model (Nodes: {M_nodes}, Steps: {N_steps}, Target size: {K_nodes})..."
+        f"Is the graph from operations isomorphic to the original graph? {is_isomorphic}"
     )
-    start_build = time.time()
-    model, dummy, LC, CZ, F, c, p = build_quantum_cpsat(
-        N_steps, M_nodes, K_nodes, initial_edges, target_edges, parity_rule="same"
-    )
-    print(f"Model built in {time.time() - start_build:.2f}s")
 
-    solver = cp_model.CpSolver()
-    solver.parameters.num_search_workers = 8  # Utilize multi-core parallelism
-    solver.parameters.max_time_in_seconds = 300.0  # 5-minute timeout
-    solver.parameters.log_search_progress = True  # Real-time search log
-
-    print("Starting CP-SAT solve...\n")
-    status = solver.Solve(model)
-
-    if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        status_name = "Optimal" if status == cp_model.OPTIMAL else "Feasible"
-        print(f"\n{status_name} solution found!")
-        print(f"Objective Cost: {solver.ObjectiveValue() / 100.0:.2f}")
-        print(f"Wall Time: {solver.WallTime():.2f}s\n")
-
-        print("--- Sequence of Operations ---")
-        for n in range(N_steps):
-            if solver.BooleanValue(dummy[n]):
-                print(f"Step {n}: [Dummy / Wait]")
-                continue
-
-            for i in range(M_nodes):
-                if solver.BooleanValue(LC[n][i]):
-                    print(f"Step {n}: LC on physical node {i}")
-                    break
-
-            for i in range(M_nodes):
-                for j in range(i + 1, M_nodes):
-                    if (n, i, j) in CZ and solver.BooleanValue(CZ[n, i, j]):
-                        print(f"Step {n}: CZ between {i} and {j}")
-                        break
-
-            for i in range(M_nodes):
-                for j in range(M_nodes):
-                    if (n, i, j) in F and solver.BooleanValue(F[n, i, j]):
-                        print(
-                            f"Step {n}: Fusion({i} <- {j}) [transferring {j} into {i}]"
-                        )
-                        break
-
-        print("\n--- Final Subgraph Mapping ---")
-        for i in range(M_nodes):
-            if solver.BooleanValue(c[i]):
-                for j in range(K_nodes):
-                    if solver.BooleanValue(p[i][j]):
-                        print(f"Physical Node {i} -> Logical Target Node {j}")
-            else:
-                print(f"Physical Node {i} -> [Deleted via Postselection]")
-    else:
-        print("\nNo feasible sequence found within given steps or timeout.")
+    assert nx.is_isomorphic(
+        graph, graph_from_operations
+    ), "Graphs are not isomorphic after replaying CP-SAT operations"
