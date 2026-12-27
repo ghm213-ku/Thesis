@@ -599,7 +599,7 @@ if __name__ == "__main__":
     # E_0 = [[0, 1, 0, 0], [0, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 0]]
     # L_0 = [[1, 1, 0, 0], [0, 0, 0, 0], [0, 0, 1, 1], [0, 0, 0, 0]]
     # E_N = [[0, 1, 1, 0], [0, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 0]]
-    model = build_model(N_val, M_val, E_0, T, L_0)
+    model = ILPModel(N_val, M_val, E_0, L_0, T).build()
 
     model.writeLP("quantum_model.lp")
 

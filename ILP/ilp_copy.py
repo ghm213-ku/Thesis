@@ -34,7 +34,6 @@ class ILPModel:
         self._add_lc_constraints()
         self._add_cz_and_f_shared_logic()
         self._add_f_edge_logic()
-        self._add_isomorphism_and_deletion()
         if isomorphism:
             self._add_isomorphism_and_deletion()
         else:
@@ -481,7 +480,7 @@ if __name__ == "__main__":
     # E_0 = [[0, 1, 0, 0], [0, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 0]]
     # L_0 = [[1, 1, 0, 0], [0, 0, 0, 0], [0, 0, 1, 1], [0, 0, 0, 0]]
     # E_N = [[0, 1, 1, 0], [0, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 0]]
-    model = build_model(N_val, M_val, E_0, T, L_0)
+    model = ILPModel(N_val, M_val, E_0, L_0, T).build()
 
     model.writeLP("quantum_model.lp")
 

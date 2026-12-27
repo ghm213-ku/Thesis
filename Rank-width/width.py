@@ -11,7 +11,8 @@ if str(ROOT_DIR) not in sys.path:
 sys.path.append(str(Path(__file__).resolve().parent.parent / "mir_graphs"))
 import mir_graphs
 
-graphs = mir_graphs.create_graphs_from_json(mir_graphs.data)
+n = 8  # Number of qubits: 4, 6 or 8
+graphs = mir_graphs.create_graphs_from_json(n)
 
 for i, g in enumerate(graphs):
     rw, tree = rank_decomposition(Graph(g))

@@ -2,3 +2,7 @@
 .vscode
 *__pycache__
 *.lprof
+benchmark/lp_tmp/
+benchmark/logs/
+.DS_Store
+.pytest_cache/

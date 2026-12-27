@@ -3,7 +3,6 @@ import matplotlib.pyplot as plt
 from typing import List, Tuple
 import z3
 
-# import graphstate_opt as gso
 import random
 
 
@@ -53,7 +52,7 @@ def delete_graphs_under_LC(
     for key, (G, prob, strings) in graph_dict.items():
         is_duplicate = False
         G = find_mer(G, True)  # Get the minimum edge representative for the graph
-        for H in unique_graphs:
+        for H, _, _ in unique_graphs.values():
             if nx.is_isomorphic(G, H):
                 is_duplicate = True
                 break
@@ -227,6 +226,9 @@ def find_mer(G: nx.Graph, extensive: bool = False) -> nx.Graph:
     Returns:
         Graph with the minimum number of edges in its isomorphism class
     """
+    # Optional dependency, imported here because it is slow to load
+    import graphstate_opt as gso
+
     # Generate all isomorphic graphs and find the one with the fewest edges
     if extensive:
         mer_graph = gso.edm_sa_ilp(G, 10000, 100)[0]

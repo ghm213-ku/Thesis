@@ -85,7 +85,10 @@ def get_highlighted_items_from_path(path: list) -> tuple[list, list]:
     for step in path:
         nodes.add(step.get("source"))
         nodes.add(step.get("target"))
-        edges.append((step.get("source"), step.get("target"), step.get("edge_key")))
+        edge = (step.get("source"), step.get("target"))
+        if step.get("edge_key") is not None:  # Only multigraph edges have a key
+            edge += (step.get("edge_key"),)
+        edges.append(edge)
     return list(nodes), edges
 
 # @profile
@@ -171,16 +174,21 @@ def shortest_path(meta_graph: nx.Graph, target_graph: nx.Graph):
         for neighbor in meta_graph.neighbors(current_node):
             if neighbor not in visited:
                 visited.add(neighbor)
-                weight = meta_graph[current_node][neighbor][
-                    "weight"
-                ]  # Default weight to 1 if not present
-                operation = meta_graph[current_node][neighbor]["operation"]
+                edge_data = meta_graph[current_node][neighbor]
+                edge_key = None
+                if meta_graph.is_multigraph():
+                    # Parallel edges: use the cheapest operation
+                    edge_key = min(edge_data, key=lambda k: edge_data[k]["weight"])
+                    edge_data = edge_data[edge_key]
+                weight = edge_data["weight"]
+                operation = edge_data["operation"]
                 new_path = path_so_far + [
                     {
                         "source": current_node,
                         "target": neighbor,
                         "operation": operation,
                         "weight": weight,
+                        "edge_key": edge_key,
                     }
                 ]
                 connected_components_neighbor = nx.number_connected_components(

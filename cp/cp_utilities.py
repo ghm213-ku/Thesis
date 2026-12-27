@@ -1,11 +1,11 @@
 import cp
+from ortools.sat.python import cp_model
 
 class solution:
-    def __init__(self, status, solver, model, dummy, LC, CZ, F, c, n_steps):
+    def __init__(self, status, solver, model, LC, CZ, F, c, n_steps):
         self.status = status
         self.solver = solver
         self.model = model
-        self.dummy = dummy
         self.LC = LC
         self.CZ = CZ
         self.F = F
@@ -18,11 +18,11 @@ def find_cp_solution(M_nodes, K_nodes, initial_edges, target_edges, max_time=120
 
     best_solution = None  # To store the best solution found
 
-    for N in range(4, 16):
+    for N in range(1, 12):
         print(f"\n--- Searching at Depth N={N} with Budget <= {best_cost - 1} ---")
 
         # Build your model using the function from earlier
-        model, dummy, LC, CZ, F, c, p = cp.build_quantum_cpsat(
+        model, LC, CZ, F, c, p = cp.build_quantum_cpsat(
             N_steps=N,
             M_nodes=M_nodes,
             K_nodes=K_nodes,
@@ -63,7 +63,7 @@ def find_cp_solution(M_nodes, K_nodes, initial_edges, target_edges, max_time=120
 
             # Save the new budget and sequence
             best_cost = current_cost
-            best_solution = solution(status, solver, model, dummy, LC, CZ, F, c, N)
+            best_solution = solution(status, solver, model, LC, CZ, F, c, N)
         elif status == cp_model.INFEASIBLE:
             print(f"Model is infeasible at depth {N}. Continuing search...")
             if best_cost < 999999:
@@ -80,10 +80,6 @@ def find_cp_solution(M_nodes, K_nodes, initial_edges, target_edges, max_time=120
 def print_active_operations(solution, n_nodes):
     print("--- Active Operations ---")
     for step in range(solution.n_steps):
-        if solution.solver.BooleanValue(solution.dummy[step]):
-            print(f"Step {step}: [Dummy / Wait]")
-            continue
-
         for node in range(n_nodes):
             if solution.solver.BooleanValue(solution.LC[step][node]):
                 print(f"Step {step}: LC on physical node {node}")

@@ -4,7 +4,6 @@ import time
 
 import sys
 from pathlib import Path
-from cp_test import solution, find_cp_solution, print_active_operations
 import networkx as nx
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -28,7 +27,6 @@ def build_quantum_cpsat(
     model = cp_model.CpModel()
 
     # --- 1. Variable Declarations ---
-    dummy = [model.NewBoolVar(f"dummy_{n}") for n in range(N_steps)]
     LC = [
         [model.NewBoolVar(f"LC_{n}_{i}") for i in range(M_nodes)]
         for n in range(N_steps)
@@ -178,7 +176,7 @@ def build_quantum_cpsat(
     # --- 3. Step Constraints (0 to N-1) ---
     for n in range(N_steps):
         # 3.1 Parity restriction & Operation Exclusivity
-        valid_ops = [dummy[n]] + [LC[n][i] for i in range(M_nodes)]
+        valid_ops = [LC[n][i] for i in range(M_nodes)]
 
         for i in range(M_nodes):
             for j in range(i + 1, M_nodes):
@@ -202,16 +200,6 @@ def build_quantum_cpsat(
                         model.Add(F[n, i, j] == 0)
 
         model.AddExactlyOne(valid_ops)
-
-        # 3.2 Dummy Propagation and Edge Freeze
-        if n < N_steps - 1:
-            model.AddImplication(dummy[n], dummy[n + 1])
-
-        for i in range(M_nodes):
-            for j in range(i + 1, M_nodes):
-                model.Add(E[n + 1, i, j] == E[n, i, j]).OnlyEnforceIf(dummy[n])
-            for j in range(M_nodes):
-                model.Add(L[n + 1, i, j] == L[n, i, j]).OnlyEnforceIf(dummy[n])
 
         # 3.3 Leader Consistency at step n
         for j in range(M_nodes):
@@ -475,16 +463,22 @@ def build_quantum_cpsat(
                             LC[n][k] <= get_E(n - 1, j, k) + get_E(n - 1, i, k)
                         ).OnlyEnforceIf([enforce, F[n - 1, i, j]])
 
-            # Rule C: Post-LC Restriction (Chained LC)
+            # Rule C: Commutativity-Based LC Sorting
             for x in range(M_nodes):
-                if x != k:
-                    # If LC(x) fired at n-1, LC(k) requires edge (x, k) to have existed at n-1
-                    model.Add(LC[n][k] <= get_E(n - 1, x, k)).OnlyEnforceIf(
-                        [enforce, LC[n - 1][x]]
-                    )
-                else:
-                    # Rule D: Prevent immediate self-inverse LCs globally (even in Tail Phase)
-                    model.Add(LC[n][k] == 0).OnlyEnforceIf(LC[n - 1][k])
+                for y in range(M_nodes):
+                    if x == y:
+                        # Prevent consecutive self-inverses globally
+                        model.Add(LC[n][y] == 0).OnlyEnforceIf(LC[n - 1][x])
+
+                    elif x > y:
+                        # If the solver tries to apply LCs in descending order (x > y),
+                        # this is ONLY legal if they DO NOT commute.
+                        # They do not commute if and only if they share an edge.
+                        # Therefore, if x > y, we force the edge to equal 1.
+                        # If the edge is 0, this order is blocked, forcing the canonical x < y order.
+                        model.Add(get_E(n - 1, x, y) == 1).OnlyEnforceIf(
+                            [enforce, LC[n - 1][x], LC[n][y]]
+                        )
 
     # --- Component Merging Symmetry Breaker (Directed Union-Find) ---
 
@@ -576,11 +570,14 @@ def build_quantum_cpsat(
 
     model.Minimize(sum(cost_terms))
 
-    return model, dummy, LC, CZ, F, c, p
+    return model, LC, CZ, F, c, p
 
 
 # --- Execution and Output ---
 if __name__ == "__main__":
+    # Imported here because cp_utilities itself imports this module
+    from cp_utilities import find_cp_solution, print_active_operations
+
     n_nodes = 10
     initial_graph = graph_utilities.gen_bell_tree(n_nodes)
     initial_edges = set(initial_graph.edges())
@@ -607,6 +604,9 @@ if __name__ == "__main__":
         target_edges=set(target_edges),
         max_time=36000,  # Set a maximum time limit for the solver
     )
+
+    if solution is None:
+        sys.exit("No solution found within the time limit.")
 
     solver = solution.solver
     model = solution.model

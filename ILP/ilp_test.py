@@ -153,25 +153,26 @@ def test_ilp_LC():
     #     ):
     #         print(f"{v.name} = 1.0")
 
-    if model.status == pulp.LpStatusOptimal:
-        operations = graph_utilities.get_operations_ilp(model)
-        sorted_operations = graph_utilities.get_sorted_operations(operations)
-        node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
-        graph_from_ops = graph_utilities.get_graph_from_operations(
-            sorted_operations,
-            node_deletion_ops,
-            n,
-            G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
-        )
-        is_isomorphic = nx.is_isomorphic(
-            graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
-        )
-        print(
-            f"Is the graph from operations isomorphic to the original graph? {is_isomorphic}"
-        )
-        assert is_isomorphic, "Graphs are not isomorphic"
-    else:
-        print(f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}")
+    assert (
+        model.status == pulp.LpStatusOptimal
+    ), f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}"
+
+    operations = graph_utilities.get_operations_ilp(model)
+    sorted_operations = graph_utilities.get_sorted_operations(operations)
+    node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
+    graph_from_ops = graph_utilities.get_graph_from_operations(
+        sorted_operations,
+        node_deletion_ops,
+        n,
+        G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
+    )
+    is_isomorphic = nx.is_isomorphic(
+        graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
+    )
+    print(
+        f"Is the graph from operations isomorphic to the original graph? {is_isomorphic}"
+    )
+    assert is_isomorphic, "Graphs are not isomorphic"
 
 
 def test_ilp_node_deletion():
@@ -235,26 +236,27 @@ def test_ilp_node_deletion():
         if v.name.startswith("c_") and v.varValue is not None and v.varValue < 0.5:
             print(f"{v.name} = 0.0")
 
-    if model.status == pulp.LpStatusOptimal:
-        operations = graph_utilities.get_operations_ilp(model)
-        sorted_operations = graph_utilities.get_sorted_operations(operations)
-        node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
-        graph_from_ops = graph_utilities.get_graph_from_operations(
-            sorted_operations,
-            node_deletion_ops,
-            n,
-            G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
-        )
-        # )
-        is_isomorphic = nx.is_isomorphic(
-            graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
-        )
-        print(
-            f"Is the graph from operations isomorphic to the original graph? {is_isomorphic}"
-        )
-        assert is_isomorphic, "Graphs are not isomorphic"
-    else:
-        print(f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}")
+    assert (
+        model.status == pulp.LpStatusOptimal
+    ), f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}"
+
+    operations = graph_utilities.get_operations_ilp(model)
+    sorted_operations = graph_utilities.get_sorted_operations(operations)
+    node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
+    graph_from_ops = graph_utilities.get_graph_from_operations(
+        sorted_operations,
+        node_deletion_ops,
+        n,
+        G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
+    )
+    # )
+    is_isomorphic = nx.is_isomorphic(
+        graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
+    )
+    print(
+        f"Is the graph from operations isomorphic to the original graph? {is_isomorphic}"
+    )
+    assert is_isomorphic, "Graphs are not isomorphic"
 
 
 def test_ilp_LC_node_deletion():
@@ -290,25 +292,26 @@ def test_ilp_LC_node_deletion():
 
     model.solve(pulp.GUROBI(msg=0))
 
-    if model.status == pulp.LpStatusOptimal:
-        operations = graph_utilities.get_operations_ilp(model)
-        sorted_operations = graph_utilities.get_sorted_operations(operations)
-        node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
-        graph_from_ops = graph_utilities.get_graph_from_operations(
-            sorted_operations,
-            node_deletion_ops,
-            n,
-            G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
-        )
-        is_isomorphic = nx.is_isomorphic(
-            graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
-        )
-        print(
-            f"Is the graph from operations isomorphic to the original graph? {is_isomorphic}"
-        )
-        assert is_isomorphic, "Graphs are not isomorphic"
-    else:
-        print(f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}")
+    assert (
+        model.status == pulp.LpStatusOptimal
+    ), f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}"
+
+    operations = graph_utilities.get_operations_ilp(model)
+    sorted_operations = graph_utilities.get_sorted_operations(operations)
+    node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
+    graph_from_ops = graph_utilities.get_graph_from_operations(
+        sorted_operations,
+        node_deletion_ops,
+        n,
+        G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
+    )
+    is_isomorphic = nx.is_isomorphic(
+        graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
+    )
+    print(
+        f"Is the graph from operations isomorphic to the original graph? {is_isomorphic}"
+    )
+    assert is_isomorphic, "Graphs are not isomorphic"
 
 
 def test_ilp_8_nodes():
@@ -362,25 +365,11 @@ def test_ilp_8_nodes():
         ):
             print(f"{v.name} = 1.0")
 
-    if model.status == pulp.LpStatusOptimal:
-        operations = graph_utilities.get_operations_ilp(model)
-        sorted_operations = graph_utilities.get_sorted_operations(operations)
-        node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
-        graph_from_ops = graph_utilities.get_graph_from_operations(
-            sorted_operations,
-            node_deletion_ops,
-            n,
-            G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
-        )
-        is_isomorphic = nx.is_isomorphic(
-            graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
-        )
-        print(
-            f"Is the graph from operations isomorphic to the original graph? {is_isomorphic}"
-        )
-        assert is_isomorphic, "Graphs are not isomorphic"
-    else:
-        print(f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}")
+    # Gurobi proves that this exact labelled target cannot be reached from Bell
+    # pairs in 6 steps (see "single_M8" in benchmark/RESULTS.md).
+    assert (
+        model.status == pulp.LpStatusInfeasible
+    ), f"Expected infeasible, got: {pulp.LpStatus[model.status]}"
 
 
 def test_ilp_10_nodes():
@@ -437,22 +426,23 @@ def test_ilp_10_nodes():
 
     model.solve(pulp.GUROBI(msg=0, MIPFocus=1, Symmetry=2, Heuristics=0.5, Cuts=2))
 
-    if model.status == pulp.LpStatusOptimal:
-        operations = graph_utilities.get_operations_ilp(model)
-        sorted_operations = graph_utilities.get_sorted_operations(operations)
-        node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
-        graph_from_ops = graph_utilities.get_graph_from_operations(
-            sorted_operations,
-            node_deletion_ops,
-            n,
-            G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
-        )
-        is_isomorphic = nx.is_isomorphic(
-            graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
-        )
-        print(
-            f"Is the graph from operations isomorphic to the original graph? {is_isomorphic}"
-        )
-        assert is_isomorphic, "Graphs are not isomorphic"
-    else:
-        print(f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}")
+    assert (
+        model.status == pulp.LpStatusOptimal
+    ), f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}"
+
+    operations = graph_utilities.get_operations_ilp(model)
+    sorted_operations = graph_utilities.get_sorted_operations(operations)
+    node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
+    graph_from_ops = graph_utilities.get_graph_from_operations(
+        sorted_operations,
+        node_deletion_ops,
+        n,
+        G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
+    )
+    is_isomorphic = nx.is_isomorphic(
+        graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
+    )
+    print(
+        f"Is the graph from operations isomorphic to the original graph? {is_isomorphic}"
+    )
+    assert is_isomorphic, "Graphs are not isomorphic"
