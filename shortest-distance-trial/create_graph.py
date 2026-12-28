@@ -1,6 +1,5 @@
 import networkx as nx
 import queue
-from itertools import count
 
 import sys
 from pathlib import Path
@@ -16,9 +15,6 @@ from shortest_distance_utilities import (
     get_signature,
     get_node_index,
     print_shortest_path,
-    get_highlighted_items_from_path,
-    is_path_valid,
-    is_op_sequence_valid,
     shortest_path,
 )
 
@@ -94,7 +90,6 @@ def queue_operation(
     q: queue.Queue,
     current_graph: nx.Graph,
     operation: str,
-    remaining_ops: list,
 ):
     """
     Queue a single two-qubit operation for processing.
@@ -117,7 +112,7 @@ def queue_operation(
             costs.CZ_COST,
             operation,
         ):
-            q.put(new_graph, remaining_ops)
+            q.put(new_graph)
     elif operation.startswith("F"):
         i, j = map(int, operation[2:-1].split(","))
         new_graph = graph_utilities.f_gate(current_graph, i, j)
@@ -129,7 +124,7 @@ def queue_operation(
             costs.F_COST,
             operation,
         ):
-            q.put(new_graph, remaining_ops)
+            q.put(new_graph)
     elif operation.startswith("LC"):
         i = int(operation[3:-1])
         new_graph = graph_utilities.local_complement(current_graph, i)
@@ -141,7 +136,7 @@ def queue_operation(
             0,
             operation,
         ):
-            q.put(new_graph, remaining_ops)
+            q.put(new_graph)
 
 
 # @profile
@@ -162,9 +157,6 @@ def queue_two_qubit_operations(
     """
     connected_components = list(nx.connected_components(current_graph))
 
-    if connected_components == 1:
-        return  # No two-qubit operations to apply
-
     for i in range(len(connected_components)):
         for j in range(i + 1, len(connected_components)):
             for node1 in connected_components[i]:
@@ -179,7 +171,6 @@ def queue_two_qubit_operations(
                                 q,
                                 current_graph,
                                 operation,
-                                [],
                             )
 
 

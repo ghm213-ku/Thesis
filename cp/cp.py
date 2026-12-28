@@ -1,6 +1,5 @@
 from ortools.sat.python import cp_model
 from collections import defaultdict
-import time
 
 import sys
 from pathlib import Path
@@ -133,62 +132,6 @@ def build_quantum_cpsat(
     ]
 
     model.Add(sum(all_cz) + sum(all_f) <= max_2q_gates)
-
-    # Constraint : LC restriction applies ONLY after CZ gates
-    AllowedLC = [
-        [model.NewBoolVar(f"AllowedLC_{n}_{i}") for i in range(M_nodes)]
-        for n in range(N_steps)
-    ]
-
-    # At step 0, all nodes are allowed
-    for i in range(M_nodes):
-        model.Add(AllowedLC[0][i] == 1)
-
-    for n in range(N_steps - 1):
-        # 1. Did a CZ gate fire at step n?
-        cz_at_n = [
-            CZ[n, i, j]
-            for i in range(M_nodes)
-            for j in range(i + 1, M_nodes)
-            if (n, i, j) in CZ
-        ]
-        is_cz_n = model.NewBoolVar(f"is_cz_{n}")
-        model.Add(is_cz_n == sum(cz_at_n))
-
-        # 2. Did a Fusion gate fire at step n?
-        f_at_n = [
-            F[n, i, j]
-            for i in range(M_nodes)
-            for j in range(i + 1, M_nodes)
-            if (n, i, j) in F
-        ]
-        is_f_n = model.NewBoolVar(f"is_f_{n}")
-        model.Add(is_f_n == sum(f_at_n))
-
-        for k in range(M_nodes):
-            # Check if node k is an operand in the active CZ gate
-            k_in_cz = sum(
-                CZ[n, i, j]
-                for i in range(M_nodes)
-                for j in range(i + 1, M_nodes)
-                if (n, i, j) in CZ and k in (i, j)
-            )
-
-            # Case A: If CZ fires, restrict AllowedLC at step n+1 strictly to {i, j}
-            model.Add(AllowedLC[n + 1][k] == k_in_cz).OnlyEnforceIf(is_cz_n)
-
-            # Case B: If Fusion fires, reset AllowedLC so all nodes are valid
-            model.Add(AllowedLC[n + 1][k] == 1).OnlyEnforceIf(is_f_n)
-
-            # Case C: If LC or Dummy fires, carry over the previous allowed state
-            model.Add(AllowedLC[n + 1][k] == AllowedLC[n][k]).OnlyEnforceIf(
-                [is_cz_n.Not(), is_f_n.Not()]
-            )
-
-    # Enforce that an LC can only fire on node i if AllowedLC is true
-    for n in range(N_steps):
-        for i in range(M_nodes):
-            model.AddImplication(LC[n][i], AllowedLC[n][i])
 
     # --- 3. Step Constraints (0 to N-1) ---
     for n in range(N_steps):
@@ -376,21 +319,7 @@ def build_quantum_cpsat(
 
     # Structural adjacency mapping
     for i in range(M_nodes):
-        for k in range(M_nodes):
-            if i != k:
-                for j in range(K_nodes):
-                    Z = model.NewBoolVar(f"Z_{i}_{k}_{j}")
-                    model.AddBoolAnd([get_M(i, k), p[k][j]]).OnlyEnforceIf(Z)
-                    model.AddBoolOr([get_M(i, k).Not(), p[k][j].Not()]).OnlyEnforceIf(
-                        Z.Not()
-                    )
-
-    for i in range(M_nodes):
         for j in range(K_nodes):
-            lhs = sum(
-                model.NewBoolVar(f"Z_tmp_{i}_{k}_{j}") for k in range(M_nodes) if k != i
-            )
-            # Recompute direct Z terms for cleaner expression
             z_terms = []
             for k in range(M_nodes):
                 if k != i:

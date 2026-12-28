@@ -110,9 +110,12 @@ solution = find_cp_solution(
 )
 if solution:
     print_active_operations(solution)
+    print(solution.cost, solution.proven_optimal)
 ```
 
-This model uses exactly one operation per step, so it has to be solved for increasing depths. `find_cp_solution` tries depths 1 to 11, and `max_time` applies to each depth. Costs here are integers, 100 times the values above.
+This model uses exactly one operation per step, so it has to be solved for increasing depths. `find_cp_solution` tries depths 1 to 11 (change this with `max_depth`), and `max_time` applies to each depth. Costs here are integers, 100 times the values above.
+
+`solution.status` only describes the depth where the recipe was found. Check `solution.proven_optimal` before calling a result optimal: it is `False` if any depth ran out of time, and `solution.undecided_depths` lists those depths.
 
 ### Recipes and costs
 
@@ -145,7 +148,13 @@ The costs and probabilities are defined once, in `utilities/costs.py`. Change th
 Run pytest from the repo root with `python -m pytest`, so that the `SAT` import works. The quick tests take a few seconds:
 
 ```bash
-python -m pytest utilities/recipes_test.py ILP/ilp_test.py -k "recipes_test or LC or node_deletion"
+python -m pytest utilities ILP/ilp_test.py -k "utilities or LC or node_deletion"
+```
+
+To check the CP-SAT model against an exhaustive search of every connected 4- and 6-qubit target (about half a minute), run this after any change to its constraints:
+
+```bash
+python -m pytest cp/cp_exact_test.py
 ```
 
 The other tests solve 8- to 12-qubit models and can take from minutes to hours, so run them one at a time. For example:
@@ -189,7 +198,7 @@ python benchmark/run_benchmarks.py run --help
 | `shortest-distance-trial/` | Exhaustive search over reachable graphs |
 | `mir_graphs/` | Reachable 4-, 6- and 8-qubit graphs with their recipes and probabilities |
 | `Rank-width/` | Rank-width calculation and saved decomposition trees |
-| `utilities/` | Graph operations, recipes, costs, shortest path and Dash viewer |
+| `utilities/` | Graph operations, recipes, costs, exact search, shortest path and Dash viewer |
 | `benchmark/` | Benchmark instances, runner and results |
 
 The graphs used as keys in `mir_graphs/*.json` are unlabelled representatives. To get labelled targets, replay the recipes with `mir_graphs.get_graphs_from_recipes(n)` instead of using the key's edges.

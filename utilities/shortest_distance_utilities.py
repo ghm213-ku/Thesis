@@ -1,73 +1,7 @@
 from itertools import count
 
 import networkx as nx
-from typing import List, Tuple
 import queue
-
-
-def get_indices_from_operation(operation: str) -> tuple[int, int]:
-    """
-    Extract the two indices from an operation string.
-
-    Args:
-        operation: A string representing the operation, e.g., "CZ(0,1)".
-
-    Returns:
-        A tuple containing the two indices as integers.
-    """
-    # Remove the operation name and parentheses, then split by comma
-    indices_str = operation.split("(")[1].rstrip(")")
-    try:
-        i, j = map(int, indices_str.split(","))
-    except ValueError:
-        return -1, -1  # Return -1 for j if conversion fails
-    return i, j
-
-
-def is_path_valid(nodes: int, path: list) -> bool:
-    """
-    Check if the given path is valid in the graph.
-
-    Args:
-        graph: The graph in which to check the path.
-        path: A list of nodes representing a potential path in the graph.
-    Returns:
-        True if the path is valid, False otherwise.
-    """
-    G = nx.Graph()
-    for edge in path:
-        for j in range(nodes // 2):
-            G.add_edge(2 * j, 2 * j + 1)  # Add edges for each qubit pair
-        G.add_edge(edge[0], edge[1])
-
-    try:
-        nx.find_cycle(G, orientation="ignore")
-        return False  # Cycle found, path is invalid
-    except nx.NetworkXNoCycle:
-        return True  # No cycle found, path is valid
-
-    return True
-
-
-def is_op_sequence_valid(nodes: int, operations: list) -> bool:
-    """
-    Check if the given sequence of operations is valid in the graph.
-
-    Args:
-        nodes: The number of nodes in the graph.
-        operations: A list of operation strings representing a potential sequence of operations in the graph.
-    Returns:
-        True if the sequence of operations is valid, False otherwise.
-    """
-    path = []
-    for operation in operations:
-        op = operation.get("operation", "")
-        if op.startswith(("LC")):
-            continue  # Skip LC operations for path validation
-        index_tuple = get_indices_from_operation(op)
-        path += [index_tuple]  # Add the indices as a tuple to the path
-
-    return is_path_valid(nodes, path)
 
 
 def get_highlighted_items_from_path(path: list) -> tuple[list, list]:
@@ -90,6 +24,7 @@ def get_highlighted_items_from_path(path: list) -> tuple[list, list]:
             edge += (step.get("edge_key"),)
         edges.append(edge)
     return list(nodes), edges
+
 
 # @profile
 def get_signature(graph: nx.Graph, is_isomorphic: bool = False) -> tuple:
@@ -138,16 +73,18 @@ def print_shortest_path(path: list):
 
 
 # @profile
-def shortest_path(meta_graph: nx.Graph, target_graph: nx.Graph):
+def shortest_path(meta_graph: nx.Graph, target_graph: nx.Graph) -> list:
     """
-    Find the shortest path in a multi-graph from source_node to target_node using Dijkstra's algorithm.
+    Find the cheapest path from the start graph (node 0) to a target graph using Dijkstra's algorithm.
+
+    Steps that split a connected component are not allowed.
 
     Args:
-        meta_graph: The multi-graph in which to find the shortest path.
-        target_graph: The target graph for the path.
+        meta_graph: The graph or multi-graph in which to find the shortest path.
+        target_graph: The target graph for the path, matched up to isomorphism.
 
     Returns:
-        A list of nodes representing the shortest path from source_node to target_node.
+        A list of steps representing the shortest path, or an empty list if there is none.
     """
     node_queue = queue.PriorityQueue()
     counter = count()
@@ -155,53 +92,52 @@ def shortest_path(meta_graph: nx.Graph, target_graph: nx.Graph):
         (0, next(counter), 0, [])
     )  # weight, counter, current_node, path_so_far
 
-    visited = set({0})
+    visited = set()
 
     while not node_queue.empty():
         cumulative_weight, _, current_node, path_so_far = node_queue.get()
-        # print(f"Visiting node: {current_node}, Cumulative weight: {cumulative_weight}")
 
-        if nx.is_isomorphic(meta_graph.nodes[current_node]["graph"], target_graph):
-            # if sorted(meta_graph.nodes[current_node]["graph"].edges()) == sorted(
-            #     target_graph.edges()
-            # ):
-            # print(f"Target graph found at node: {current_node}")
+        # A node is only final once it leaves the queue. Until then, a cheaper path
+        # to it can still be found.
+        if current_node in visited:
+            continue
+        visited.add(current_node)
+
+        current_graph = meta_graph.nodes[current_node]["graph"]
+        if nx.is_isomorphic(current_graph, target_graph):
             return path_so_far
-        connected_components_current = nx.number_connected_components(
-            meta_graph.nodes[current_node]["graph"]
-        )
 
         for neighbor in meta_graph.neighbors(current_node):
-            if neighbor not in visited:
-                visited.add(neighbor)
-                edge_data = meta_graph[current_node][neighbor]
-                edge_key = None
-                if meta_graph.is_multigraph():
-                    # Parallel edges: use the cheapest operation
-                    edge_key = min(edge_data, key=lambda k: edge_data[k]["weight"])
-                    edge_data = edge_data[edge_key]
-                weight = edge_data["weight"]
-                operation = edge_data["operation"]
-                new_path = path_so_far + [
-                    {
-                        "source": current_node,
-                        "target": neighbor,
-                        "operation": operation,
-                        "weight": weight,
-                        "edge_key": edge_key,
-                    }
-                ]
-                connected_components_neighbor = nx.number_connected_components(
-                    meta_graph.nodes[neighbor]["graph"]
-                )
-                if connected_components_neighbor <= connected_components_current:
-                    node_queue.put(
-                        (
-                            cumulative_weight + weight,
-                            next(counter),
-                            neighbor,
-                            new_path,
-                        )
-                    )
+            if neighbor in visited:
+                continue
 
-    return []  # Return the path found, even if it doesn't reach the target
+            neighbor_graph = meta_graph.nodes[neighbor]["graph"]
+            if nx.number_connected_components(
+                neighbor_graph
+            ) > nx.number_connected_components(current_graph):
+                continue  # This step would split a component
+
+            edge_data = meta_graph[current_node][neighbor]
+            edge_key = None
+            if meta_graph.is_multigraph():
+                # Parallel edges: use the cheapest operation
+                edge_key = min(edge_data, key=lambda k: edge_data[k]["weight"])
+                edge_data = edge_data[edge_key]
+
+            step = {
+                "source": current_node,
+                "target": neighbor,
+                "operation": edge_data["operation"],
+                "weight": edge_data["weight"],
+                "edge_key": edge_key,
+            }
+            node_queue.put(
+                (
+                    cumulative_weight + step["weight"],
+                    next(counter),
+                    neighbor,
+                    path_so_far + [step],
+                )
+            )
+
+    return []  # The target cannot be reached

@@ -1,6 +1,5 @@
 import networkx as nx
 import queue
-from itertools import count
 
 import sys
 from pathlib import Path
@@ -17,8 +16,6 @@ from shortest_distance_utilities import (
     get_node_index,
     print_shortest_path,
     get_highlighted_items_from_path,
-    is_path_valid,
-    is_op_sequence_valid,
     shortest_path,
 )
 
