@@ -9,6 +9,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 sys.path.append(str(Path(__file__).resolve().parent.parent / "utilities"))
+import costs
 import graph_utilities as graph_utilities
 import visualizer as visualizer
 from shortest_distance_utilities import (
@@ -117,7 +118,7 @@ def queue_operation(
             graph_index,
             current_graph,
             new_graph,
-            3.17,
+            costs.CZ_COST,
             operation,
         ):
             q.put((new_graph, remaining_ops))
@@ -129,7 +130,7 @@ def queue_operation(
             graph_index,
             current_graph,
             new_graph,
-            1,
+            costs.F_COST,
             operation,
         ):
             q.put((new_graph, remaining_ops))

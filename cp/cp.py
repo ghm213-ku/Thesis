@@ -12,8 +12,25 @@ if str(ROOT_DIR) not in sys.path:
 sys.path.append(str(Path(__file__).resolve().parent.parent / "mir_graphs"))
 sys.path.append(str(Path(__file__).resolve().parent.parent / "utilities"))
 
-import mir_graphs
+import costs
 import graph_utilities
+import recipes
+
+
+def recipe_cost(LC, CZ, F):
+    """Total integer cost of a recipe, as a linear expression."""
+    n_nodes = len(LC[0])
+    cost_terms = []
+    for n in range(len(LC)):
+        for i in range(n_nodes):
+            cost_terms.append(costs.LC_COST_INT * LC[n][i])
+            for j in range(i + 1, n_nodes):
+                if (n, i, j) in CZ:
+                    cost_terms.append(costs.CZ_COST_INT * CZ[n, i, j])
+            for j in range(i + 1, n_nodes):
+                if (n, i, j) in F:
+                    cost_terms.append(costs.F_COST_INT * F[n, i, j])
+    return sum(cost_terms)
 
 
 def build_quantum_cpsat(
@@ -557,18 +574,7 @@ def build_quantum_cpsat(
                                     model.Add(v_next == 0).OnlyEnforceIf(gate_n_fired)
 
     # --- 5. Objective Function ---
-    cost_terms = []
-    for n in range(N_steps):
-        for i in range(M_nodes):
-            cost_terms.append(1 * LC[n][i])
-            for j in range(i + 1, M_nodes):
-                if (n, i, j) in CZ:
-                    cost_terms.append(317 * CZ[n, i, j])
-            for j in range(i + 1, M_nodes):
-                if (n, i, j) in F:
-                    cost_terms.append(100 * F[n, i, j])
-
-    model.Minimize(sum(cost_terms))
+    model.Minimize(recipe_cost(LC, CZ, F))
 
     return model, LC, CZ, F, c, p
 
@@ -609,27 +615,14 @@ if __name__ == "__main__":
         sys.exit("No solution found within the time limit.")
 
     solver = solution.solver
-    model = solution.model
-    LC = solution.LC
-    CZ = solution.CZ
-    F = solution.F
-    c = solution.c
-    n_steps = solution.n_steps
     status = solution.status
 
     assert status in (cp_model.OPTIMAL, cp_model.FEASIBLE), (
         "The CP-SAT model did not find a solution: " f"{solver.StatusName(status)}"
     )
 
-    print_active_operations(solution, n_nodes)
-    operations = graph_utilities.get_operations_cp(
-        n_steps, n_nodes, LC, CZ, F, c, solver
-    )
-    graph_from_operations = graph_utilities.get_graph_from_operations_cp(
-        operations,
-        n_nodes,
-        G=initial_graph.copy(),
-    )
+    print_active_operations(solution)
+    graph_from_operations = recipes.replay(solution.operations(), initial_graph)
 
     is_isomorphic = nx.is_isomorphic(graph, graph_from_operations)
     print(

@@ -1,6 +1,13 @@
+import sys
+from pathlib import Path
+
 import pulp
 import gurobipy as gp
 from gurobipy import GRB
+
+sys.path.append(str(Path(__file__).resolve().parent.parent / "utilities"))
+
+import costs
 
 
 class ILPModel:
@@ -94,7 +101,8 @@ class ILPModel:
         self.prob += (
             pulp.lpSum(
                 [
-                    3.17 * self.y_CZ[n][i][j] + 1.0 * self.y_F[n][i][j]
+                    costs.CZ_COST * self.y_CZ[n][i][j]
+                    + costs.F_COST * self.y_F[n][i][j]
                     for n in range(self.N + 1)
                     for i in range(self.M + 1)
                     for j in range(self.M + 1)
@@ -102,7 +110,7 @@ class ILPModel:
             )
             + pulp.lpSum(
                 [
-                    0.01 * self.y_LC[n][i]
+                    costs.LC_COST * self.y_LC[n][i]
                     for n in range(self.N + 1)
                     for i in range(self.M + 1)
                 ]

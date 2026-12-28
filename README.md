@@ -65,6 +65,7 @@ sys.path[:0] = ["ILP", "utilities"]
 import networkx as nx
 import pulp
 import graph_utilities as gu
+import recipes
 from ilp_latest import ILPModel
 
 n = 4
@@ -82,7 +83,10 @@ prob = ILPModel(
 
 prob.solve(pulp.GUROBI(msg=0))
 print(pulp.LpStatus[prob.status], pulp.value(prob.objective))
-print(gu.get_sorted_operations(gu.get_operations_ilp(prob)))  # y_<op>_<step>_<qubits>
+
+recipe = recipes.operations_from_ilp(prob)
+print(recipes.format_recipe(recipe))
+result = recipes.replay(recipe, gu.gen_bell_tree(n))  # the graph it produces
 ```
 
 `isomorphism=True` accepts any relabelling of the target and allows qubit deletion. `isomorphism=False` requires the exact labelled graph and is usually much faster. Unused steps are filled with dummy operations, so `N` can be larger than needed.
@@ -105,10 +109,24 @@ solution = find_cp_solution(
     max_time=5,  # seconds per depth
 )
 if solution:
-    print_active_operations(solution, n)
+    print_active_operations(solution)
 ```
 
-This model uses exactly one operation per step, so it has to be solved for increasing depths. `find_cp_solution` tries depths 1 to 11, and `max_time` applies to each depth. Costs here are integers: LC 1, fusion 100, CZ 317.
+This model uses exactly one operation per step, so it has to be solved for increasing depths. `find_cp_solution` tries depths 1 to 11, and `max_time` applies to each depth. Costs here are integers, 100 times the values above.
+
+### Recipes and costs
+
+Every solver's solution is read into the same format, a list of `Operation(kind, step, i, j)`. These helpers are in `utilities/recipes.py`:
+
+| Function | Use |
+|---|---|
+| `operations_from_ilp`, `operations_from_cpsat`, `operations_from_z3` | Read a solved model |
+| `parse_recipe(["CZ(1,3)", "LC(1)"])` | Read a recipe from strings, as stored in `mir_graphs/` |
+| `format_recipe(operations)` | Write a recipe as text |
+| `replay(operations, graph)` | Apply a recipe to a graph |
+| `success_probability(operations)` | Probability that all CZs and fusions succeed |
+
+The costs and probabilities are defined once, in `utilities/costs.py`. Change them there and every model uses the new values.
 
 ## Other scripts
 
@@ -127,7 +145,7 @@ This model uses exactly one operation per step, so it has to be solved for incre
 Run pytest from the repo root with `python -m pytest`, so that the `SAT` import works. The quick tests take a few seconds:
 
 ```bash
-python -m pytest ILP/ilp_test.py -k "LC or node_deletion"
+python -m pytest utilities/recipes_test.py ILP/ilp_test.py -k "recipes_test or LC or node_deletion"
 ```
 
 The other tests solve 8- to 12-qubit models and can take from minutes to hours, so run them one at a time. For example:
@@ -171,7 +189,7 @@ python benchmark/run_benchmarks.py run --help
 | `shortest-distance-trial/` | Exhaustive search over reachable graphs |
 | `mir_graphs/` | Reachable 4-, 6- and 8-qubit graphs with their recipes and probabilities |
 | `Rank-width/` | Rank-width calculation and saved decomposition trees |
-| `utilities/` | Graph operations, recipe replay, shortest path and Dash viewer |
+| `utilities/` | Graph operations, recipes, costs, shortest path and Dash viewer |
 | `benchmark/` | Benchmark instances, runner and results |
 
 The graphs used as keys in `mir_graphs/*.json` are unlabelled representatives. To get labelled targets, replay the recipes with `mir_graphs.get_graphs_from_recipes(n)` instead of using the key's edges.

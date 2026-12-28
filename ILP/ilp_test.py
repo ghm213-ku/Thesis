@@ -15,6 +15,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent / "utilities"))
 
 import mir_graphs
 import graph_utilities
+import recipes
 
 ilps = [ilp, ilp_copy, ilp_latest]
 
@@ -79,14 +80,9 @@ def test_ilp_accessible():
 
         print(f"ILP model solved with status: {pulp.LpStatus[model.status]}")
 
-        operations = graph_utilities.get_operations_ilp(model)
-        sorted_operations = graph_utilities.get_sorted_operations(operations)
-        node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
-        graph_from_ops = graph_utilities.get_graph_from_operations(
-            sorted_operations,
-            node_deletion_ops,
-            n,
-            G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
+        graph_from_ops = recipes.replay(
+            recipes.operations_from_ilp(model),
+            graph_utilities.get_graph_from_adjacency_matrix(E_0),
         )
         is_isomorphic = nx.is_isomorphic(graph, graph_from_ops)
         print(
@@ -157,14 +153,9 @@ def test_ilp_LC():
         model.status == pulp.LpStatusOptimal
     ), f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}"
 
-    operations = graph_utilities.get_operations_ilp(model)
-    sorted_operations = graph_utilities.get_sorted_operations(operations)
-    node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
-    graph_from_ops = graph_utilities.get_graph_from_operations(
-        sorted_operations,
-        node_deletion_ops,
-        n,
-        G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
+    graph_from_ops = recipes.replay(
+        recipes.operations_from_ilp(model),
+        graph_utilities.get_graph_from_adjacency_matrix(E_0),
     )
     is_isomorphic = nx.is_isomorphic(
         graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
@@ -240,16 +231,10 @@ def test_ilp_node_deletion():
         model.status == pulp.LpStatusOptimal
     ), f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}"
 
-    operations = graph_utilities.get_operations_ilp(model)
-    sorted_operations = graph_utilities.get_sorted_operations(operations)
-    node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
-    graph_from_ops = graph_utilities.get_graph_from_operations(
-        sorted_operations,
-        node_deletion_ops,
-        n,
-        G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
+    graph_from_ops = recipes.replay(
+        recipes.operations_from_ilp(model),
+        graph_utilities.get_graph_from_adjacency_matrix(E_0),
     )
-    # )
     is_isomorphic = nx.is_isomorphic(
         graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
     )
@@ -296,14 +281,9 @@ def test_ilp_LC_node_deletion():
         model.status == pulp.LpStatusOptimal
     ), f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}"
 
-    operations = graph_utilities.get_operations_ilp(model)
-    sorted_operations = graph_utilities.get_sorted_operations(operations)
-    node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
-    graph_from_ops = graph_utilities.get_graph_from_operations(
-        sorted_operations,
-        node_deletion_ops,
-        n,
-        G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
+    graph_from_ops = recipes.replay(
+        recipes.operations_from_ilp(model),
+        graph_utilities.get_graph_from_adjacency_matrix(E_0),
     )
     is_isomorphic = nx.is_isomorphic(
         graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops
@@ -430,14 +410,9 @@ def test_ilp_10_nodes():
         model.status == pulp.LpStatusOptimal
     ), f"Failed to find optimal solution. Status: {pulp.LpStatus[model.status]}"
 
-    operations = graph_utilities.get_operations_ilp(model)
-    sorted_operations = graph_utilities.get_sorted_operations(operations)
-    node_deletion_ops = graph_utilities.get_node_deletion_operations(model)
-    graph_from_ops = graph_utilities.get_graph_from_operations(
-        sorted_operations,
-        node_deletion_ops,
-        n,
-        G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
+    graph_from_ops = recipes.replay(
+        recipes.operations_from_ilp(model),
+        graph_utilities.get_graph_from_adjacency_matrix(E_0),
     )
     is_isomorphic = nx.is_isomorphic(
         graph_utilities.get_graph_from_adjacency_matrix(T), graph_from_ops

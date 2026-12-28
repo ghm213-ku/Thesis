@@ -1,8 +1,7 @@
 import networkx as nx
 from ortools.sat.python import cp_model
 
-from cp import build_quantum_cpsat
-from cp_utilities import solution, find_cp_solution, print_active_operations
+from cp_utilities import find_cp_solution, print_active_operations
 import sys
 from pathlib import Path
 
@@ -14,6 +13,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent / "utilities"))
 
 import mir_graphs
 import graph_utilities
+import recipes
 
 
 def test_cp_accessible():
@@ -35,26 +35,13 @@ def test_cp_accessible():
 
         status = solution.status
         solver = solution.solver
-        model = solution.model
-        LC = solution.LC
-        CZ = solution.CZ
-        F = solution.F
-        c = solution.c
-        n_steps = solution.n_steps
 
         assert status in (cp_model.OPTIMAL, cp_model.FEASIBLE), (
             "The CP-SAT model did not find a solution: " f"{solver.StatusName(status)}"
         )
 
-        print_active_operations(solution, n_nodes)
-        operations = graph_utilities.get_operations_cp(
-            n_steps, n_nodes, LC, CZ, F, c, solver
-        )
-        graph_from_operations = graph_utilities.get_graph_from_operations_cp(
-            operations,
-            n_nodes,
-            G=initial_graph.copy(),
-        )
+        print_active_operations(solution)
+        graph_from_operations = recipes.replay(solution.operations(), initial_graph)
 
         is_isomorphic = nx.is_isomorphic(graph, graph_from_operations)
         print(
@@ -87,27 +74,14 @@ def test_cp_10_nodes():
     )
 
     solver = solution.solver
-    model = solution.model
-    LC = solution.LC
-    CZ = solution.CZ
-    F = solution.F
-    c = solution.c
-    n_steps = solution.n_steps
     status = solution.status
 
     assert status in (cp_model.OPTIMAL, cp_model.FEASIBLE), (
         "The CP-SAT model did not find a solution: " f"{solver.StatusName(status)}"
     )
 
-    print_active_operations(solution, n_nodes)
-    operations = graph_utilities.get_operations_cp(
-        n_steps, n_nodes, LC, CZ, F, c, solver
-    )
-    graph_from_operations = graph_utilities.get_graph_from_operations_cp(
-        operations,
-        n_nodes,
-        G=initial_graph.copy(),
-    )
+    print_active_operations(solution)
+    graph_from_operations = recipes.replay(solution.operations(), initial_graph)
 
     is_isomorphic = nx.is_isomorphic(graph, graph_from_operations)
     print(

@@ -13,6 +13,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent / "utilities"))
 
 import mir_graphs
 import graph_utilities
+import recipes
 
 
 def test_ilp_accessible():
@@ -52,13 +53,9 @@ def test_ilp_accessible():
 
         assert opt.check() == z3.sat, "The model is unsatisfiable."
 
-        operations = graph_utilities.get_operations_sat(
-            iterations, m, LC, CZ, F, c, opt.model()
-        )
-        graph_from_ops = graph_utilities.get_graph_from_operations_sat(
-            operations,
-            m,
-            G=graph_utilities.get_graph_from_adjacency_matrix(E_0),
+        graph_from_ops = recipes.replay(
+            recipes.operations_from_z3(opt.model(), LC, CZ, F, c),
+            graph_utilities.get_graph_from_adjacency_matrix(E_0),
         )
         is_isomorphic = nx.is_isomorphic(graph, graph_from_ops)
         print(

@@ -10,6 +10,7 @@ if str(ROOT_DIR) not in sys.path:
 sys.path.append(str(Path(__file__).resolve().parent.parent / "utilities"))
 
 import graph_utilities
+from recipes import parse_recipe, replay
 
 
 def create_graphs_from_json(nodes: int):
@@ -47,21 +48,7 @@ def get_graphs_from_recipes(nodes: int) -> list[nx.Graph]:
     recipes = create_recipes_from_json(nodes)
     graphs = []
     for recipe in recipes:
-        G = graph_utilities.gen_bell_tree(nodes)
-        for op in recipe:
-            parts = op.split("(")
-            if parts[0] == "CZ":
-                G = graph_utilities.cz_gate_toggle(
-                    G, int(parts[1].split(",")[0]), int(parts[1].split(",")[1][:-1])
-                )
-            elif parts[0] == "FUSION":
-                G = graph_utilities.f_gate(
-                    G, int(parts[1].split(",")[0]), int(parts[1].split(",")[1][:-1])
-                )
-            elif parts[0] == "LC":
-                G = graph_utilities.local_complement(
-                    G, int(parts[1].split(",")[0][:-1])
-                )
+        G = replay(parse_recipe(recipe), graph_utilities.gen_bell_tree(nodes))
         print(f"Graph from recipe: {recipe}")
         print(f"Graph edges: {G.edges()}")
         graphs.append(G)

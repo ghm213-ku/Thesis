@@ -1,4 +1,12 @@
+import sys
+from pathlib import Path
+
 from z3 import *
+
+sys.path.append(str(Path(__file__).resolve().parent.parent / "utilities"))
+
+import costs
+import recipes
 
 
 def get_initial_edges(M_nodes):
@@ -79,10 +87,15 @@ def build_quantum_maxsat(N_steps, M_nodes, K_nodes, target_edges):
     # Multiply floats by 100 to keep it integer optimization (much faster in SAT)
     cost = Sum(
         [
-            If(CZ[n][i][j], 317, 0) + If(F[n][i][j], 100, 0) + If(LC[n][i], 1, 0)
+            If(CZ[n][i][j], costs.CZ_COST_INT, 0) + If(F[n][i][j], costs.F_COST_INT, 0)
             for n in range(N_steps)
             for i in range(M_nodes)
             for j in range(M_nodes)
+        ]
+        + [
+            If(LC[n][i], costs.LC_COST_INT, 0)
+            for n in range(N_steps)
+            for i in range(M_nodes)
         ]
     )
     opt.minimize(cost)
@@ -271,22 +284,8 @@ if __name__ == "__main__":
         m = opt.model()  # Extract the satisfied model
 
         print("--- Sequence of Operations ---")
-        for n in range(N_steps):
-            if is_true(m.evaluate(dummy[n])):
-                print(f"Step {n}: Dummy (Wait)")
-                continue
-
-            for i in range(M_nodes):
-                if is_true(m.evaluate(LC[n][i])):
-                    print(f"Step {n}: LC on node {i}")
-                    break
-                for j in range(i + 1, M_nodes):
-                    if is_true(m.evaluate(CZ[n][i][j])):
-                        print(f"Step {n}: CZ between {i} and {j}")
-                        break
-                    if is_true(m.evaluate(F[n][i][j])):
-                        print(f"Step {n}: Fusion between {i} and {j}")
-                        break
+        for op in recipes.operations_from_z3(m, LC, CZ, F, c):
+            print(f"Step {op.step}: {op}")
 
         print("\n--- Final Node Mapping (Physical -> Target) ---")
         for i in range(M_nodes):

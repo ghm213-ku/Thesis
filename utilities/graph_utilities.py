@@ -1,7 +1,6 @@
 import networkx as nx
 import matplotlib.pyplot as plt
 from typing import List, Tuple
-import z3
 
 import random
 
@@ -283,125 +282,6 @@ def get_adjacency_matrix(graph):
     return matrix
 
 
-def get_operations_ilp(model):
-    operations = []
-    for v in model.variables():
-        if (
-            v.name.startswith("y_")
-            and v.varValue is not None
-            and v.varValue > 0.5
-            and not ("active" in v.name)  # Exclude active sum variables
-            and not ("dummy" in v.name)  # Exclude dummy variables
-        ):
-            operations.append(v.name)
-    return operations
-
-
-def get_operations_sat(n, m, LC, CZ, F, c, model):
-    operations = []
-    for n in range(n):
-
-        for i in range(m):
-            if z3.is_true(model.evaluate(LC[n][i])):
-                operations.append(f"LC_{n}_{i}")
-                break
-            for j in range(i + 1, m):
-                if z3.is_true(model.evaluate(CZ[n][i][j])):
-                    operations.append(f"CZ_{n}_{i}_{j}")
-                    break
-                if z3.is_true(model.evaluate(F[n][i][j])):
-                    operations.append(f"F_{n}_{i}_{j}")
-                    break
-
-    for i in range(m):
-        if not z3.is_true(model.evaluate(c[i])):
-            operations.append(f"delete_{i}")
-    return operations
-
-
-def get_graph_from_operations_sat(operations, n, G=None):
-    # Create an empty graph with n nodes
-    if G is None:
-        G = gen_bell_tree(n)
-
-    # Apply operations to the graph
-    for op in operations:
-        parts = op.split("_")
-        op_type = parts[0]
-        node1 = int(parts[2])
-        node2 = int(parts[3]) if len(parts) > 3 else None
-
-        if op_type == "CZ":
-            G = cz_gate_toggle(G, node1, node2)
-        elif op_type == "F":
-            G = f_gate(G, node1, node2)
-        elif op_type == "LC":
-            G = local_complement(G, node1)
-        elif op_type == "delete":
-            G.remove_node(node1)
-
-    return G
-
-
-def get_operations_cp(n_steps, n_nodes, LC, CZ, F, c, solver):
-    operations = []
-    for step in range(n_steps):
-        for node in range(n_nodes):
-            if solver.BooleanValue(LC[step][node]):
-                operations.append(f"LC_{step}_{node}")
-                break
-
-        for i in range(n_nodes):
-            for j in range(i + 1, n_nodes):
-                if (step, i, j) in CZ and solver.BooleanValue(CZ[step, i, j]):
-                    operations.append(f"CZ_{step}_{i}_{j}")
-                    break
-
-        for i in range(n_nodes):
-            for j in range(n_nodes):
-                if (step, i, j) in F and solver.BooleanValue(F[step, i, j]):
-                    operations.append(f"F_{step}_{i}_{j}")
-                    break
-
-    for node in range(n_nodes):
-        if not solver.BooleanValue(c[node]):
-            operations.append(f"delete_{node}")
-
-    return operations
-
-
-def get_graph_from_operations_cp(operations, n_nodes, G=None):
-    if G is None:
-        G = gen_bell_tree(n_nodes)
-
-    for operation in operations:
-        parts = operation.split("_")
-        operation_type = parts[0]
-
-        if operation_type == "delete":
-            G.remove_node(int(parts[1]))
-            continue
-
-        node1 = int(parts[2])
-        node2 = int(parts[3]) if len(parts) > 3 else None
-
-        if operation_type == "CZ":
-            G = cz_gate_toggle(G, node1, node2)
-        elif operation_type == "F":
-            G = f_gate(G, node1, node2)
-        elif operation_type == "LC":
-            G = local_complement(G, node1)
-    return G
-
-
-def get_node_deletion_operations(model):
-    operations = []
-    for v in model.variables():
-        if v.name.startswith("c_") and v.varValue is not None and v.varValue < 0.5:
-            operations.append(v.name)
-    return operations
-
-
 def get_graph_from_adjacency_matrix(adj_matrix):
     G = nx.Graph()
     n = len(adj_matrix)
@@ -410,37 +290,6 @@ def get_graph_from_adjacency_matrix(adj_matrix):
         for j in range(i + 1, n):
             if adj_matrix[i][j] == 1:
                 G.add_edge(i, j)
-    return G
-
-
-def get_sorted_operations(operations):
-    # Sort operations based on the first number in the operation name
-    return sorted(operations, key=lambda op: int(op.split("_")[2]))
-
-
-def get_graph_from_operations(operations, node_deletion_ops, n, G=None):
-    # Create an empty graph with n nodes
-    if G is None:
-        G = gen_bell_tree(n)
-
-    # Apply operations to the graph
-    for op in operations:
-        parts = op.split("_")
-        op_type = parts[1]
-        node1 = int(parts[3])
-        node2 = int(parts[4]) if len(parts) > 4 else None
-
-        if op_type == "CZ":
-            G = cz_gate_toggle(G, node1, node2)
-        elif op_type == "F":
-            G = f_gate(G, node1, node2)
-        else:
-            G = local_complement(G, node1)
-
-    for op in node_deletion_ops:
-        parts = op.split("_")
-        node = int(parts[1])
-        G.remove_node(node)
     return G
 
 

@@ -13,7 +13,9 @@ sys.path.append(str(Path(__file__).resolve().parent.parent / "mir_graphs"))
 sys.path.append(str(Path(__file__).resolve().parent.parent / "utilities"))
 
 import mir_graphs
+import costs
 import graph_utilities
+from recipes import Operation, format_recipe, replay
 
 # --- Parameters ---
 N = 4  # Number of steps (0 to N-1)
@@ -31,28 +33,16 @@ def run_checker(sequence):
     Evaluates the sequence of operations.
     Returns a slack value: 0 if target state is reached, > 0 otherwise.
 
-    'sequence' is a list of tuples ordered by step:
-    - ('LC', step, i)
-    - ('CZ', step, i, j)
-    - ('F', step, i, j)
+    'sequence' is a list of Operations ordered by step.
     """
     slack = 1.0  # TODO: Replace with your actual checker logic
 
     # Example debug print:
-    print(f"Checking sequence: {sequence}")
+    print(f"Checking sequence: {format_recipe(sequence)}")
 
     initial_graph = graph_utilities.gen_bell_tree(M)
 
-    for op in sequence:
-        if op[0] == "LC":
-            _, step, i = op
-            initial_graph = graph_utilities.local_complement(initial_graph, i)
-        elif op[0] == "CZ":
-            _, step, i, j = op
-            initial_graph = graph_utilities.cz_gate_toggle(initial_graph, i, j)
-        elif op[0] == "F":
-            _, step, i, j = op
-            initial_graph = graph_utilities.f_gate(initial_graph, i, j)
+    initial_graph = replay(sequence, initial_graph)
 
     initial_graph_edges = target_graph_edges # len(list(initial_graph.edges()))
 
@@ -78,7 +68,7 @@ def benders_callback(model, where):
         for (s, i), var in model._y_LC.items():
             if model.cbGetSolution(var) > 0.5:
                 active_vars.append(var)
-                sequence.append(("LC", s, i))
+                sequence.append(Operation("LC", s, i))
             else:
                 inactive_vars.append(var)
 
@@ -86,19 +76,19 @@ def benders_callback(model, where):
         for (s, i, j), var in model._y_CZ.items():
             if model.cbGetSolution(var) > 0.5:
                 active_vars.append(var)
-                sequence.append(("CZ", s, i, j))
+                sequence.append(Operation("CZ", s, i, j))
             else:
                 inactive_vars.append(var)
 
         for (s, i, j), var in model._y_F.items():
             if model.cbGetSolution(var) > 0.5:
                 active_vars.append(var)
-                sequence.append(("F", s, i, j))
+                sequence.append(Operation("F", s, i, j))
             else:
                 inactive_vars.append(var)
 
         # Sort sequence by step 's' to ensure chronological order
-        sequence.sort(key=lambda x: x[1])
+        sequence.sort(key=lambda op: op.step)
 
         # 2. Evaluate the sequence
         slack = run_checker(sequence)
@@ -144,9 +134,9 @@ def solve_quantum_routing():
 
     # --- Objective ---
     obj = (
-        gp.quicksum(3.17 * var for var in y_CZ.values())
-        + gp.quicksum(1.0 * var for var in y_F.values())
-        + gp.quicksum(0.01 * var for var in y_LC.values())
+        gp.quicksum(costs.CZ_COST * var for var in y_CZ.values())
+        + gp.quicksum(costs.F_COST * var for var in y_F.values())
+        + gp.quicksum(costs.LC_COST * var for var in y_LC.values())
     )
 
     model.setObjective(obj, GRB.MINIMIZE)

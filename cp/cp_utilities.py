@@ -1,6 +1,9 @@
 import cp
 from ortools.sat.python import cp_model
 
+import recipes  # cp adds utilities/ to the path
+
+
 class solution:
     def __init__(self, status, solver, model, LC, CZ, F, c, n_steps):
         self.status = status
@@ -11,6 +14,11 @@ class solution:
         self.F = F
         self.c = c
         self.n_steps = n_steps
+
+    def operations(self):
+        return recipes.operations_from_cpsat(
+            self.solver, self.LC, self.CZ, self.F, self.c
+        )
 
 
 def find_cp_solution(M_nodes, K_nodes, initial_edges, target_edges, max_time=120):
@@ -31,19 +39,7 @@ def find_cp_solution(M_nodes, K_nodes, initial_edges, target_edges, max_time=120
             parity_rule="same",
         )
 
-        # Re-declare the cost function exactly as before
-        cost_terms = []
-        for n in range(N):
-            for i in range(M_nodes):
-                cost_terms.append(1 * LC[n][i])
-                for j in range(i + 1, M_nodes):
-                    if (n, i, j) in CZ:
-                        cost_terms.append(317 * CZ[n, i, j])
-                for j in range(M_nodes):
-                    if (n, i, j) in F:
-                        cost_terms.append(100 * F[n, i, j])
-
-        total_cost = sum(cost_terms)
+        total_cost = cp.recipe_cost(LC, CZ, F)
 
         # THE MAGIC TRICK: Force the solver to beat the previous best score
         if best_cost < 999999:
@@ -77,26 +73,7 @@ def find_cp_solution(M_nodes, K_nodes, initial_edges, target_edges, max_time=120
     return best_solution
 
 
-def print_active_operations(solution, n_nodes):
+def print_active_operations(solution):
     print("--- Active Operations ---")
-    for step in range(solution.n_steps):
-        for node in range(n_nodes):
-            if solution.solver.BooleanValue(solution.LC[step][node]):
-                print(f"Step {step}: LC on physical node {node}")
-                break
-
-        for i in range(n_nodes):
-            for j in range(i + 1, n_nodes):
-                if (step, i, j) in solution.CZ and solution.solver.BooleanValue(
-                    solution.CZ[step, i, j]
-                ):
-                    print(f"Step {step}: CZ between {i} and {j}")
-                    break
-
-        for i in range(n_nodes):
-            for j in range(i + 1, n_nodes):
-                if (step, i, j) in solution.F and solution.solver.BooleanValue(
-                    solution.F[step, i, j]
-                ):
-                    print(f"Step {step}: Fusion({i} <- {j})")
-                    break
+    for op in solution.operations():
+        print(f"Step {op.step}: {op}")
